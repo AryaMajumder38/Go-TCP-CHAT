@@ -117,21 +117,51 @@ func handleClient(conn net.Conn) {
 
 			mu.Lock()
 			clients[conn].room = newRoom
-			//send history to the client 
-				if q, exists := rooms[newRoom] ; exists{
-					history := q.All()
-					if len(history) > 0{
-						conn.Write([]byte("--- last messages ---\n"))
-						for _, m := range history{
-							conn.Write([]byte(m))
-						}
+			//send history to the client
+			if q, exists := rooms[newRoom]; exists {
+				history := q.All()
+				if len(history) > 0 {
+					conn.Write([]byte("--- last messages ---\n"))
+					for _, m := range history {
+						conn.Write([]byte(m))
 					}
-					conn.Write([]byte("--- end of history  ---\n"))
 				}
+				conn.Write([]byte("--- end of history  ---\n"))
+			}
 
 			mu.Unlock()
 
 			conn.Write([]byte("*** you joined " + newRoom + " ***\n"))
+			continue
+		}
+
+		// Step 6b — check if it's a /msg command
+		if strings.HasPrefix(text, "/msg ") {
+			parts := strings.SplitN(strings.TrimPrefix(text, "/msg "), " ", 2)
+			if len(parts) < 2 {
+				conn.Write([]byte("*** Usage: /msg <username> <message> ***\n"))
+				continue
+			}
+
+			targetUsername := parts[0]
+			privateText := parts[1]
+
+			mu.Lock()
+			var targetConn net.Conn
+			for c, client := range clients {
+				if client.username == targetUsername {
+					targetConn = c
+					break
+				}
+			}
+			mu.Unlock()
+
+			if targetConn == nil {
+				conn.Write([]byte("*** User " + targetUsername + " not found ***\n"))
+			} else {
+				targetConn.Write([]byte(fmt.Sprintf("[PM from %s]: %s\n", username, privateText)))
+				conn.Write([]byte(fmt.Sprintf("[PM to %s]: %s\n", targetUsername, privateText)))
+			}
 			continue
 		}
 
@@ -154,8 +184,8 @@ func broadcaster() {
 		msg := <-broadcast
 		mu.Lock()
 
-		if _, exists := rooms[msg.senderRoom] ; !exists{
-			rooms[msg.senderRoom]= NewQueue[string](20)
+		if _, exists := rooms[msg.senderRoom]; !exists {
+			rooms[msg.senderRoom] = NewQueue[string](20)
 		}
 		rooms[msg.senderRoom].Enqueue(msg.text)
 
