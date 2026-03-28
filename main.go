@@ -24,6 +24,8 @@ var broadcast = make(chan message)
 var clients = make(map[net.Conn]*Client)
 var mu = &sync.Mutex{}
 
+var rooms = make(map[string]*Queue[string])
+
 func main() {
 	// Listen on TCP port 8080 on all interfaces.
 
@@ -115,6 +117,18 @@ func handleClient(conn net.Conn) {
 
 			mu.Lock()
 			clients[conn].room = newRoom
+			//send history to the client 
+				if q, exists := rooms[newRoom] ; exists{
+					history := q.All()
+					if len(history) > 0{
+						conn.Write([]byte("--- last messages ---\n"))
+						for _, m := range history{
+							conn.Write([]byte(m))
+						}
+					}
+					conn.Write([]byte("--- end of history  ---\n"))
+				}
+
 			mu.Unlock()
 
 			conn.Write([]byte("*** you joined " + newRoom + " ***\n"))
@@ -139,6 +153,12 @@ func broadcaster() {
 	for {
 		msg := <-broadcast
 		mu.Lock()
+
+		if _, exists := rooms[msg.senderRoom] ; !exists{
+			rooms[msg.senderRoom]= NewQueue[string](20)
+		}
+		rooms[msg.senderRoom].Enqueue(msg.text)
+
 		for conn, client := range clients {
 			if conn != msg.sender && client.room == msg.senderRoom {
 				conn.Write([]byte(msg.text))
