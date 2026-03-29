@@ -24,9 +24,42 @@ profile.cov
 go.work
 go.work.sum
 
-# env file
-.env
-
 # Editor/IDE
-# .idea/
-# .vscode/
+.idea/
+.vscode/
+.fleet/
+
+# OS / editor temp
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*.tmp
+*.log
+
+# Direnv
+.direnv/
+
+# Go debug binaries (delve)
+__debug_bin
+__debug_bin.exe
+
+# Common build output directories (if you use -o bin/... etc.)
+bin/
+dist/
+out/
+tmp/
+
+# Redis
+dump.rdb
+
+# Docker
+.docker/
+
+# Environment variables (important!)
+.env
+.env.*
+*.env
+
+# Binary output
+go-tcp-chat
