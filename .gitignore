@@ -63,3 +63,4 @@ dump.rdb
 
 # Binary output
 go-tcp-chat
+chat-server
